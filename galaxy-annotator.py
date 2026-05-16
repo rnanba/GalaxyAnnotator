@@ -8,8 +8,7 @@ import re
 from functools import reduce
 from argparse import ArgumentParser
 
-argparser = ArgumentParser(description='Convert votable.xml to galaxies.json '\
-                           "for 'galaxy-annotator.py'.")
+argparser = ArgumentParser(description='Draw annotations based on galaxies.json.')
 argparser.add_argument('galaxies_json', metavar='galaxies.json',
                        help="annotation data file.")
 argparser.add_argument('style_json', metavar='style.json',

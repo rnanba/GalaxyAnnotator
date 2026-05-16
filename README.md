@@ -339,7 +339,7 @@ python leda-votable-to-galaxy.py -m 17.5 -d -j -p 4 votable.xml galaxies-17_5-d-
       括弧書きのPGC番号、の優先順位で選択して出力するようにした。
     - 名前の番号部分の冒頭の 0 を出力しないようにした。
   - leda-votable-to-galaxy.py に  name に出力する銀河名の優先順位を指定する
-	オプション `--resolve-order` オを追加した。
+	オプション `--resolve-order` を追加した。
 - v0.9.3: 不具合修正、機能追加版
   - fixed: #17 写野に極が入る場合、leda-get-votable.py のSQLクエリの座
     標範囲指定がおかしくなるはず
