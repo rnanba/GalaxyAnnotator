@@ -12,6 +12,8 @@ argparser.add_argument('votable_xml', metavar='output_votable.xml', nargs='?',
                        'VOTABLE format). if omitted, output to stndard output.")
 argparser.add_argument("-m", "--max-magnitude", dest="max_mag", type=float,
                        help="maximum total magnitude(it,vt,bt)", metavar="MAG")
+argparser.add_argument("-p", "--pole", default=None,
+                       help="explicitly specifies whether or not the poles are included in the field of view. 'none': not included, 'north': includes the north pole, 'south': includes south pole. If not specified, it will be automatically determined, but if the determination fails, it will stop with an error.")
 argparser.add_argument("-f", "--force-overwrite", action="store_true",
                        help="force overwriting to output file.")
 argparser.add_argument("--dry-run", dest="dryrun", action="store_true",
@@ -28,7 +30,10 @@ if args.votable_xml:
         if input.upper() != 'YES':
             print('bye.')
             sys.exit()
-    
+if args.pole not in [None, "none", "north", "south"]:
+    argparser.print_help(sys.stderr)
+    exit(1)
+            
 import json
 import urllib.request
 from astropy import units as u
@@ -66,23 +71,37 @@ ra_min = None
 ra_max = None
 dec_min = None
 dec_max = None
+pole = args.pole
 
 import warnings
-warnings.filterwarnings('ignore', category=RuntimeWarning)
-warnings.filterwarnings('ignore', category=UserWarning)
-px, py = w.world_to_pixel(SkyCoord(0*u.hour, 90.0*u.deg))
-spx, spy = w.world_to_pixel(SkyCoord(0*u.hour, -90.0*u.deg))
-warnings.filterwarnings('default', category=RuntimeWarning)
-warnings.filterwarnings('default', category=UserWarning)
+if pole is None:
+    try:
+        warnings.filterwarnings('ignore', category=RuntimeWarning)
+        warnings.filterwarnings('ignore', category=UserWarning)
+        px, py = w.world_to_pixel(SkyCoord(0*u.hour, 90.0*u.deg))
+        spx, spy = w.world_to_pixel(SkyCoord(0*u.hour, -90.0*u.deg))
+        warnings.filterwarnings('default', category=RuntimeWarning)
+        warnings.filterwarnings('default', category=UserWarning)
+        if hit_test(px, py):
+            pole = "north"
+        elif hit_test(spx, spy):
+            pole = "south"
+        else:
+            pole = "none"
+        print(f"pole detection: {pole}")
+    except Exception as e:
+        print(f"pole detection failed: {e}")
+        print(f"try -p option.")
+        exit(1)
 
-if hit_test(px, py):
+if pole == "north":
     # 写野に天の北極がある場合
     dec_min = min(sky_top_left.dec.degree, sky_top_right.dec.degree,
                   sky_bottom_left.dec.degree, sky_bottom_right.dec.degree)
     dec_max = 90.0
     ra_min = 0.0
     ra_max = 24.0
-elif hit_test(spx, spy):
+elif pole == "south":
     # 写野に天の南極がある場合
     dec_min = -90.0
     dec_max = max(sky_top_left.dec.degree, sky_top_right.dec.degree,
