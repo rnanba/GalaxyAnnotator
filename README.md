@@ -1,4 +1,4 @@
-# Galaxy Annotator v0.9.4
+# Galaxy Annotator v0.10.0
 
 ## 概要
 
@@ -15,11 +15,14 @@
 
 ## 動作環境
 
-- Python 3.6 以降
-- astropy
-- svgwrite
+- python: Python 3.10 以降
+- packages:
+  - astropy
+  - scipy
+  - astroquery
+  - svgwrite
 
-Anaconda 環境の場合 astropy は標準で入っています。svgwrite は 'conda install -c conda-forge svgwrite' でインストールしてください。
+`pip install -r requirements.txt` で必要なパッケージをインストールできます。venv で仮想環境を作ってからインストールすることを推奨します。venv の使い方は https://docs.python.org/ja/3/tutorial/venv.html を参照してください。
 
 以下、コマンドライン操作についての記述は Linux 環境を例にしています。Windows, macOS 環境での操作については適宣読み替えてください。
 
@@ -242,77 +245,96 @@ __制限:__ `font` プロパティで指定したフォントサイズはマー�
 
 同梱のスクリプトを使って、HyperLeda のデータから銀河情報ファイルを生成する方法を説明します。
 
-### VOTABLE 形式(XML)のデータの取得
+※ 2026年12月現在、HyperLeda のデータベースサイトがミラーサーバーを含め、全てアクセス不能になっています。そのため、本ツールの v0.10.0 から [TOCats](https://catsweb.oas.inaf.it/) の API を使って HyperLeda 由来のデータベースにアクセスするスクリプトを追加しました。以下はそのスクリプトの使用法です。
 
-以下は `leda-get-votable.py` を使って `wcs.fits` から画像の写野を読み取ってその範囲に存在する銀河のデータを HyperLeda から取得する例です(現在はミラーサイトを使うようにしています)。
+### TOCats 形式(JSON)のデータの取得
+
+以下は `tocats-leda-get.py` を使って `wcs.fits` から画像の写野を読み取って写野内に存在する銀河のデータを [TOCats](https://catsweb.oas.inaf.it/) の HyperLeda meandata から取得する例です。
 
 ```
-python leda-get-votable.py test-data/test-wcs.fits votable.xml
+python tocats-leda-get.py test-data/test-wcs.fits tocats.json
 ```
 
-第1引数には Astrometry.net の出力した `wcs.fits` を指定します。結果は第2引数で指定した `votable.xml` に保存されます。第2引数を省略した場合は標準出力に表示されます。
+第1引数には Astrometry.net の出力した `wcs.fits` を指定します。結果は第2引数で指定した `tocats.json` に保存されます。第2引数を省略した場合は標準出力に表示されます。
 
 保存先のファイルが既に存在する場合は `galaxy-annotator.py` と同様の上書き警告のプロンプトが表示されるので、上書きする場合は `yes` を、キャンセルする場合は `no` を入力してください。なお、`-f` オプションを指定すると無警告で上書きします。
 
-写野が広く HyperLeda での検索対象となる銀河が多すぎて応答がなかなか返らない場合は、 `-m` オプションで最大等級を指定して検索対象を制限します。`-m 10` なら 10 等までの銀河のデータだけを取得します。
+写野が広く、検索対象となる銀河が多すぎて応答がなかなか返らない場合は、 `-m` オプションで最大等級を指定して検索対象を制限します。`-m 10` なら 10 等までの銀河のデータだけを取得します。
 
-### VOTABLE 形式(XML)からの銀河情報ファイルの生成
+以下の点に注意してください。
 
-以下は `leda-votable-to-galaxy.py` を使って、上で取得した `votable.xml` から銀河情報ファイルを生成する例です。
+- 取得できる銀河データの数は1000件までです。1000件を超えてヒットした場合、取得されるデータがどういう基準で省略されるかは不明です。1000件以内に収まるように `-m` オプションで絞り込んでください。
+- 正確には写真の写野に外接する円内に含まれる銀河データがヒットします。そのため、取得されるデータには写真の写野内には写っていないものも含まれます。
+
+### TOCats 形式(JSON)からの銀河情報ファイルの生成
+
+以下は `tocats-leda-to-galaxy.py` を使って、上で取得した `tocats.json` から銀河情報ファイルを生成する例です。まず、銀河の名前の一覧を SIMBAD から取得します。
 
 ```
-python leda-votable-to-galaxy.py votable.xml galaxies.json
+python simbad-get-ids.py tocats.json ids.json
 ```
 
-結果は第2引数で指定した `galaxies.json` に保存されます。第2引数を省略した場合は標準出力に表示されます。
+`tocats.json` と上で取得した `ids.json` を併せて使用して、銀河情報ファイルを生成します。
+
+```
+python tocats-leda-to-galaxy.py tocats.json ids.json galaxies.json
+```
+
+結果は第3引数で指定した `galaxies.json` に保存されます。第3引数を省略した場合は標準出力に表示されます。
 
 保存先のファイルが既に存在する場合は `galaxy-annotator.py` と同様の上書き警告のプロンプトが表示されるので、上書きする場合は `yes` を、キャンセルする場合は `no` を入力してください。なお、`-f` オプションを指定すると無警告で上書きします。
 
-以下は `-m` オプションを指定して 17.5 等より明るい銀河のみを銀河情報ファイルに出力しています。
+`tocats.json` には写野に含まれない銀河データも含まれるため、`galaxies.json` に余計な銀河が含まれることがあります。`-w` オプションで  `wcs.fits` を指定することで写野外の銀河を除外することができます。
 
 ```
-python leda-votable-to-galaxy.py -m 17.5 votable.xml galaxies-17_5.json
+python -w wcs.fits tocats-leda-to-galaxy.py tocats.json ids.json galaxies.json
 ```
 
-`-m` オプションを指定した場合、`votable.xml` に等級のデータがない天体があると以下のようにエラーになります。
+`tocats.json` を取得する際に等級を指定できますが、`galaxies.jon` に含める銀河の明るさをさらに絞り込むには `-m` オプションで等級の最大値を指定します。以下では 17.5 等より明るい銀河のみを銀河情報ファイルに出力しています。
 
 ```
-python leda-votable-to-galaxy.py -m 17 -d -j M83-votable.xml M83-galaxies.json
+python tocats-leda-to-galaxy.py -m 17.5 tocats.json ids.json galaxies-17_5.json
+```
+
+`-m` オプションを指定した場合、`tocats.json` に等級のデータがない天体があると以下のようにエラーになります。
+
+```
+python tocats-leda-to-galaxy.py -m 17 -d -j M83-tocats.json ids.json M83-galaxies.json
 no magnitude data for '6dFJ1335298-295039'.
 ```
 
 等級データのない天体をスキップする場合は `-s` オプションを、等級データのない天体を出力に含める場合は `-i` オプションを指定してください。
 
 ```
-python leda-votable-to-galaxy.py -m 17 -s -d -j M83-votable.xml M83-galaxies.json
+python tocats-leda-to-galaxy.py -m 17 -s -d -j M83-tocats.json ids.json M83-galaxies.json
 ```
 
-銀河名が複数ある場合、銀河情報ファイルの name (銀河名)に出力される名前はデフォルトで、メシエ番号("M31"等)、NGC番号("NGC2903"等)、IC番号("IC815A"等)、PGC番号("PGC1399872"等)、objnameの表記+PGC番号("UGC02838(PGC13696)"等)の優先順位で選択されます。
+銀河名が複数ある場合、銀河情報ファイルの name (銀河名)に出力される名前はデフォルトで、メシエ番号("M31"等)、NGC番号("NGC2903"等)、IC番号("IC815A"等)、SIMBAD の `main_id` フィールドの値("2MASX J12562741+2131175"等)+括弧書きのPGC番号、HyperLeda の `objname` フィールドの値("UGC02838"等)+括弧書きのPGC番号、PGC番号("PGC1399872"等)の優先順位で選択されます。
 
 銀河名の優先順位は `--resolve-order` オプションで変更できます。オプション引数には M,NGC,IC,PGC を優先順にカンマで区切って列挙した文字列を指定します。以下は NGC を最優先にして、NGC,IC番号がない場合には M,PGC番号があっても objname 表記を出力する例です。
 
 ```
-python leda-votable-to-galaxy.py -m 17 -s -d -j --resolve-order NGC,IC M83-votable.xml M83-galaxies.json
+python tocats-leda-to-galaxy.py -m 17 -s -d -j --resolve-order NGC,IC,objname M83-tocats.json ids.json M83-galaxies.json
 ```
 
 ### 距離情報を含んだ銀河情報ファイルの生成
 
-`leda-votable-to-galaxy.py` で `-d` オプションを指定すると距離情報(Gly (ギガ光年)表記の光路距離)を説明文として付加した銀河情報ファイルに出力します。以下は 17.5 等より明るい銀河のみを、距離情報付きで出力する例です。
+`tocats-leda-to-galaxy.py` で `-d` オプションを指定すると距離情報(Gly (ギガ光年)表記の光路距離)を説明文として付加した銀河情報ファイルに出力します。以下は 17.5 等より明るい銀河のみを、距離情報付きで出力する例です。
 
 ```
-python leda-votable-to-galaxy.py -m 17.5 -d votable.xml galaxies-17_5-d.json
+python tocats-leda-to-galaxy.py -m 17.5 -d tocats.json ids.json galaxies-17_5-d.json
 ```
 
 以下は `-j` オプションを追加して距離情報を日本語表記(光年)で出力する例です。
 
 ```
-python leda-votable-to-galaxy.py -m 17.5 -d -j votable.xml galaxies-17_5-d-ja.json
+python tocats-leda-to-galaxy.py -m 17.5 -d -j tocats.json ids.json galaxies-17_5-d-ja.json
 ```
 
 距離は有効桁数(デフォルトで3桁)の一つ下の桁を四捨五入した値で出力します。`-p` オプションで任意の有効桁数を指定できます。以下は4桁にする例です。
 
 ```
-python leda-votable-to-galaxy.py -m 17.5 -d -j -p 4 votable.xml galaxies-17_5-d-ja-p4.json
+python tocats-leda-to-galaxy.py -m 17.5 -d -j -p 4 tocats.json ids.json galaxies-17_5-d-ja-p4.json
 ```
 
 距離情報は HyperLeda のデータに光度距離情報(mod0)があればそれを光路距離に変換して出力します。距離の近い銀河については通常この方式で計算されます。
@@ -332,6 +354,9 @@ python leda-votable-to-galaxy.py -m 17.5 -d -j -p 4 votable.xml galaxies-17_5-d-
 光路距離の計算には、宇宙モデルとしてはΛ-CDMモデルを、宇宙論パラメータとしては H<sub>0</sub> = 67.3 km/s/Mpc、Ω<sub>m</sub> = 0.315、Ω<sub>Λ</sub> = 0.685 を使用しています(これらは国立天文台が一般向けに遠方天体の距離に言及する際に使用しているものです)。
 
 ## 更新履歴
+- v0.10.0: TOCats 対応版
+  - 2026年10月以来 HyperLeda がアクセス不能になり復旧しないので、かわりに
+	TOCats を使って銀河情報ファイルを生成できるようにした。
 - v0.9.4: 仕様変更、機能追加版
   - leda-votable-to-galaxy.py が出力する name の仕様を変更
     - v0.9.3 以降の leda-get-votable.py で取得した votable.xml が必要になった。
